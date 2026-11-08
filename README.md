@@ -163,7 +163,11 @@ Set `selectable` to enable click selection. A selected event is **elevated**
 - **Click** an event → selects just that event.
 - **Cmd/Ctrl + click** → selects the whole *connected group*: every event
   sharing the clicked event's `props.groupId`. (An event with no `groupId`
-  selects only itself.)
+  selects only itself.) On a Mac, Ctrl+click on an event selects too instead of
+  opening the browser's context menu.
+- **Shift + click** → adds the event to the selection, or takes it out if it is
+  already in, across groups. **Shift + Cmd/Ctrl + click** does the same for the
+  whole group: added if any of it is missing, taken out if all of it is in.
 - **Background click** or **Escape** → clears the selection.
 
 Individual events can opt out with `props.isSelectable = false`: they can't be

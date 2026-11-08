@@ -302,6 +302,7 @@ const CanvasBoard = forwardRef<HTMLDivElement, CanvasBoardProps>(
       handlePointerUp,
       handlePointerLeave,
       handlePointerCancel,
+      handleContextMenu,
       handleAuxClick,
     } = useCanvasInteractions({
       scene,
@@ -496,6 +497,7 @@ const CanvasBoard = forwardRef<HTMLDivElement, CanvasBoardProps>(
               onPointerUp={handlePointerUp}
               onPointerLeave={handlePointerLeave}
               onPointerCancel={handlePointerCancel}
+              onContextMenu={handleContextMenu}
               onAuxClick={handleAuxClick}
             ></canvas>
             <div

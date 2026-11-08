@@ -22,6 +22,19 @@ import {
   ZoomLimits,
 } from "../core/interactions";
 
+/** `current` with `picked` taken out if every one of them is in it, else added. */
+export const toggled = (current: string[], picked: string[]): string[] => {
+  const have = new Set(current);
+  return picked.every((id) => have.has(id))
+    ? current.filter((id) => !picked.includes(id))
+    : [...current, ...picked.filter((id) => !have.has(id))];
+};
+
+/** A mouse moving with no button held has lost its release to something else (a context menu, an
+ *  alert, another window), so the gesture it started must end. */
+export const releaseLost = (pointer: { pointerType: string; buttons: number }): boolean =>
+  pointer.pointerType === "mouse" && pointer.buttons === 0;
+
 const DRAG_THRESHOLD_PX = 3;
 const RESIZE_HOT_ZONE_PX = 8; // matches the legacy .event-resize handle width
 const DRAG_ZOOM_PX_PER_DOUBLING = 300; // drag this many px to halve/double the span
@@ -587,6 +600,33 @@ const useCanvasInteractions = ({
     [dynamicCanvasRef, rendererRef, scene]
   );
 
+  const handlePointerCancel = useCallback(
+    (pointerEvent: React.PointerEvent<HTMLCanvasElement>) => {
+      pointersRef.current.delete(pointerEvent.pointerId);
+      stateRef.current = { mode: "idle" };
+      const canvas = dynamicCanvasRef.current;
+      if (canvas?.hasPointerCapture(pointerEvent.pointerId)) {
+        canvas.releasePointerCapture(pointerEvent.pointerId);
+      }
+      if (canvas) canvas.style.cursor = "grab";
+      if (ghostRef.current) ghostRef.current.style.display = "none";
+      unlockCursor();
+      rendererRef.current?.setView({ draggedEventId: null, resizePreview: null });
+    },
+    [dynamicCanvasRef, ghostRef, rendererRef]
+  );
+
+  /** On a Mac Ctrl+click is a right-click: its menu would swallow the release of a press the canvas
+   *  already took, so Ctrl+click could never select a group. */
+  const handleContextMenu = useCallback(
+    (mouseEvent: React.MouseEvent<HTMLCanvasElement>) => {
+      if (mouseEvent.ctrlKey && stateRef.current.mode !== "idle") {
+        mouseEvent.preventDefault();
+      }
+    },
+    []
+  );
+
   const handlePointerMove = useCallback(
     (pointerEvent: React.PointerEvent<HTMLCanvasElement>) => {
       const tracked = pointersRef.current.get(pointerEvent.pointerId);
@@ -598,6 +638,10 @@ const useCanvasInteractions = ({
       const state = stateRef.current;
       if (state.mode === "idle") {
         handleHover(pointerEvent);
+        return;
+      }
+      if (releaseLost(pointerEvent)) {
+        handlePointerCancel(pointerEvent);
         return;
       }
       if (state.mode === "pinch") {
@@ -682,6 +726,7 @@ const useCanvasInteractions = ({
       bodyRef,
       resolveRowAtClientY,
       dynamicCanvasRef,
+      handlePointerCancel,
     ]
   );
 
@@ -805,18 +850,17 @@ const useCanvasInteractions = ({
             },
           });
         }
-        // selection is additive to onEventClick: plain click selects just the
-        // event, Cmd/Ctrl+click selects its whole connected group. A
-        // non-selectable event is transparent to selection — clicking it leaves
-        // the current selection untouched (applySelection filters group members
-        // too, so opted-out events never enter a group selection either).
+        // A non-selectable event is transparent to selection: clicking it leaves the selection as is
+        // (applySelection filters group members too, so it never enters a group selection either).
         if (selectable) {
           const id = state.hit.event.id;
           if (scene.isEventSelectable(id)) {
-            applySelection(
+            const picked =
               pointerEvent.ctrlKey || pointerEvent.metaKey
                 ? scene.getConnectedEventIds(id)
-                : [id]
+                : [id];
+            applySelection(
+              pointerEvent.shiftKey ? toggled(getSelection(), picked) : picked
             );
           }
         }
@@ -852,20 +896,6 @@ const useCanvasInteractions = ({
       scene,
       reveal,
     ]
-  );
-
-  const handlePointerCancel = useCallback(
-    (pointerEvent: React.PointerEvent<HTMLCanvasElement>) => {
-      pointersRef.current.delete(pointerEvent.pointerId);
-      stateRef.current = { mode: "idle" };
-      const canvas = dynamicCanvasRef.current;
-      if (canvas?.hasPointerCapture(pointerEvent.pointerId)) {
-        canvas.releasePointerCapture(pointerEvent.pointerId);
-      }
-      if (ghostRef.current) ghostRef.current.style.display = "none";
-      rendererRef.current?.setView({ draggedEventId: null });
-    },
-    [dynamicCanvasRef, ghostRef, rendererRef]
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -965,6 +995,7 @@ const useCanvasInteractions = ({
     handlePointerUp,
     handlePointerLeave,
     handlePointerCancel,
+    handleContextMenu,
     handleAuxClick,
   };
 };

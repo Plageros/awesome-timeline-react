@@ -552,13 +552,16 @@ export const TimelineLongRowLabels = () => {
 /**
  * Selection: `selectable` turns on click selection. A plain click selects one
  * event (it lifts with a shadow while every other event dims); Cmd/Ctrl+click
- * selects the whole connected group (`props.groupId`). Background click or
- * Escape clears. The buttons drive the same state through the imperative
- * handle (`setSelection`/`getSelection`). Dragging/resizing still operate on a
- * single event regardless of how many are selected.
+ * selects the whole connected group (`props.groupId`); Shift+click adds an event
+ * to the selection or takes it out, across groups, and Shift+Cmd/Ctrl+click does
+ * the same for a whole group. Background click or Escape clears. The buttons
+ * drive the same state through the imperative handle (`setSelection`/
+ * `getSelection`). Dragging/resizing still operate on a single event regardless
+ * of how many are selected.
  */
 export const TimelineSelectable = () => {
   const timelineRef = useRef<TimelineHandle>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   const d = (h: number, m = 0) =>
     new Date(2024, 4, 27, h, m, 0).getTime() / 1000;
   const rows = [
@@ -597,6 +600,9 @@ export const TimelineSelectable = () => {
         >
           getSelection()
         </button>
+        <span style={{ alignSelf: "center" }}>
+          Selected: {selected.length ? selected.join(", ") : "none"}
+        </span>
       </div>
       <div style={{ height: "60vh" }}>
         <Timeline
@@ -604,7 +610,7 @@ export const TimelineSelectable = () => {
           rows={rows}
           events={events}
           selectable
-          onSelectionChange={(ids) => console.log("selection:", ids)}
+          onSelectionChange={setSelected}
           startDate={new Date(2024, 4, 27, 0)}
           endDate={new Date(2024, 4, 27, 8)}
         />

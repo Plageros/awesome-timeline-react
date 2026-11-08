@@ -370,7 +370,8 @@ export type TimelineProps = {
   onEventClick?: (props: OnEventClickProps) => void;
   onEventHover?: (props: OnEventHoverProps) => void;
   /** enable click selection: click selects one event (elevated + others dimmed),
-   *  Cmd/Ctrl+click selects its whole connected group (`props.groupId`),
+   *  Cmd/Ctrl+click selects its whole connected group (`props.groupId`), Shift+click
+   *  (or Shift+Cmd/Ctrl+click) adds it to or takes it out of the current selection,
    *  background click / Escape clears. Default false (no selection). */
   selectable?: boolean;
   /** initial selection for the uncontrolled selection state */

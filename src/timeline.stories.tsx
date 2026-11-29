@@ -1557,3 +1557,40 @@ export const TimelineLinks = () => {
     </div>
   );
 };
+
+/**
+ * Tooltips of different widths at the right edge. Hover a short bar, then a wide one: the wide
+ * tooltip must stay whole inside the frame, never sized for the bar hovered before it.
+ */
+export const TimelinePromptWidths = () => {
+  const d = (h: number, m = 0) => new Date(2024, 4, 27, h, m, 0).getTime() / 1000;
+  const rows = [
+    { id: "r1", name: "Track 1" },
+    { id: "r2", name: "Track 2" },
+    { id: "r3", name: "Track 3" },
+  ];
+  const lines: Record<string, string[]> = {
+    s1: ["Short"],
+    w1: ["A wide tooltip", "with a line long enough to need most of the frame's right side"],
+    s2: ["Short"],
+    w2: ["Another wide one", "that would run past the edge if it were placed at the short one's width"],
+  };
+  const events: EventType[] = [
+    { id: "s1", rowId: "r1", startTime: d(20), endTime: d(21, 30), props: { label: "short" } },
+    { id: "w1", rowId: "r1", startTime: d(22), endTime: d(23, 30), props: { label: "wide" } },
+    { id: "s2", rowId: "r2", startTime: d(21), endTime: d(22), props: { label: "short" } },
+    { id: "w2", rowId: "r3", startTime: d(22, 30), endTime: d(23, 50), props: { label: "wide" } },
+  ];
+  const prompt = useCallback((e: EventType) => (
+    <div style={{ background: "#fff", border: "1px solid #ccc", borderRadius: 6, padding: "6px 10px",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.15)", whiteSpace: "nowrap" }}>
+      {lines[e.id].map((l, i) => <div key={i} style={{ fontWeight: i ? 400 : 600 }}>{l}</div>)}
+    </div>
+  ), []);
+  return (
+    <div style={{ height: "60vh", overflow: "hidden" }}>
+      <Timeline rows={rows} events={events} eventPromptTemplate={prompt}
+        startDate={new Date(2024, 4, 27, 12)} endDate={new Date(2024, 4, 28, 0)} />
+    </div>
+  );
+};

@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -16,12 +17,13 @@ type EventPromptType = {
  * Hover tooltip for events. Positioned with @floating-ui/dom against the
  * hovered event's rect (viewport coordinates): preferred above the event,
  * flips below when there is no room, and shifts horizontally to stay
- * on-screen.
+ * on-screen. Placed only once the hovered event's template has rendered, so
+ * it is measured at its own size, not the previous event's.
  */
 const EventPrompt = forwardRef<EventPromptActionsType, EventPromptType>(
   ({ template }, ref) => {
     const promptRef = useRef<HTMLDivElement | null>(null);
-    const [hoveredEvent, setHoveredEvent] = useState<EventType>();
+    const [shown, setShown] = useState<{ event: EventType; anchor: Rect; seq: number }>();
     // guards against an async position landing after hide()
     const showSeqRef = useRef(0);
 
@@ -30,38 +32,9 @@ const EventPrompt = forwardRef<EventPromptActionsType, EventPromptType>(
         show(event: EventType, anchorRect: Rect) {
           const prompt = promptRef.current;
           if (!prompt) return;
-          setHoveredEvent(event);
-          const seq = ++showSeqRef.current;
-
-          const virtualAnchor = {
-            getBoundingClientRect: () => ({
-              x: anchorRect.x,
-              y: anchorRect.y,
-              width: anchorRect.width,
-              height: anchorRect.height,
-              top: anchorRect.y,
-              left: anchorRect.x,
-              right: anchorRect.x + anchorRect.width,
-              bottom: anchorRect.y + anchorRect.height,
-            }),
-          };
-
-          // render invisibly first so floating-ui can measure the template
           prompt.style.display = "block";
           prompt.style.visibility = "hidden";
-          computePosition(virtualAnchor, prompt, {
-            placement: "top",
-            middleware: [
-              offset(8),
-              flip({ padding: 8 }),
-              shift({ padding: 8 }),
-            ],
-          }).then(({ x, y }) => {
-            if (seq !== showSeqRef.current || !promptRef.current) return;
-            promptRef.current.style.left = `${x}px`;
-            promptRef.current.style.top = `${y}px`;
-            promptRef.current.style.visibility = "visible";
-          });
+          setShown({ event, anchor: anchorRect, seq: ++showSeqRef.current });
         },
         hide() {
           showSeqRef.current++;
@@ -72,9 +45,34 @@ const EventPrompt = forwardRef<EventPromptActionsType, EventPromptType>(
       };
     });
 
+    useLayoutEffect(() => {
+      const prompt = promptRef.current;
+      if (!shown || !prompt || shown.seq !== showSeqRef.current) return;
+      const { x, y, width, height } = shown.anchor;
+      const virtualAnchor = {
+        getBoundingClientRect: () => ({
+          x, y, width, height,
+          top: y, left: x, right: x + width, bottom: y + height,
+        }),
+      };
+      computePosition(virtualAnchor, prompt, {
+        placement: "top",
+        middleware: [
+          offset(8),
+          flip({ padding: 8 }),
+          shift({ padding: 8 }),
+        ],
+      }).then((pos) => {
+        if (shown.seq !== showSeqRef.current || !promptRef.current) return;
+        promptRef.current.style.left = `${pos.x}px`;
+        promptRef.current.style.top = `${pos.y}px`;
+        promptRef.current.style.visibility = "visible";
+      });
+    }, [shown]);
+
     return (
       <div className="event-prompt" ref={promptRef}>
-        {template && hoveredEvent && template(hoveredEvent)}
+        {template && shown && template(shown.event)}
       </div>
     );
   }
